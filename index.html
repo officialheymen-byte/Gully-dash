@@ -1,0 +1,166 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Gully Dash</title>
+<meta name="claude:search" content="Gully Dash is an endless runner game. Swipe to change lanes, jump over pits and barriers, slide under bars and collect coins on an infinite street at dusk. Works with touch or arrow keys.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<style>
+/* Three screens over one canvas: home (title, play), pause card, result screen */
+:root{--ink:#fff8ea;--panel:#2b1d4a;--line:#6d55a0;--gold:#ffc83d;--coral:#ff6b4a;--on:#2a1800;--soft:#c8bbe6;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#1a1030;color:var(--ink);font:500 15px 'Fredoka',system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent}
+#wrap{position:relative;height:100%;min-height:520px;max-width:480px;margin:0 auto}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;top:10px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 4px #0009;z-index:3}
+#score{font:700 30px 'Fredoka',system-ui,sans-serif}
+#coins{font-size:18px;color:var(--gold)}
+#hud button{pointer-events:auto}
+#wrap:not([data-s=run]) #stats{visibility:hidden}
+#wrap:not([data-s=run]) #pause{display:none}
+button{font:700 16px 'Fredoka',system-ui,sans-serif;border:1px solid var(--line);border-radius:12px;padding:9px 14px;background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 20px 18px;z-index:2}
+.big{font-size:24px;padding:15px 52px;border:0;border-radius:40px;background:var(--gold);color:var(--on);box-shadow:0 6px 0 #b9801a,0 12px 24px #0008}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #b9801a}
+#home{background:linear-gradient(#12082699,transparent 45%,transparent 80%,#120826cc)}
+h1{font:700 clamp(52px,17vw,76px)/.86 'Fredoka',system-ui,sans-serif;margin:0;color:var(--gold);text-shadow:0 5px 0 var(--coral),0 10px 20px #0009;transform:rotate(-4deg)}
+h1 span{display:block;color:var(--ink)}
+#homeBest{margin:28px 0 0;background:#120826cc;border:1px solid var(--line);border-radius:30px;padding:8px 20px;font-size:17px}
+#homeBest b{color:var(--gold)}
+#play{margin-top:28px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{scale:1.06}}
+@media (prefers-reduced-motion:reduce){#play{animation:none}}
+#how{margin-top:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+#how div{background:#120826d9;border:1px solid var(--line);border-radius:12px;padding:7px 2px;font-size:12px;color:var(--soft)}
+#how b{display:block;font-size:20px;color:var(--ink)}
+#end{background:radial-gradient(circle at 50% 18%,#5a3490,#1a1030 70%);justify-content:center;overflow:auto}
+#end h2{font:700 36px/1.1 'Fredoka',system-ui,sans-serif;margin:0;color:var(--coral)}
+#end.record h2{color:var(--gold)}
+#why{margin:8px 0 14px;color:var(--soft)}
+#final{font:700 74px/1 'Fredoka',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#finalLabel{color:var(--soft);margin-bottom:16px}
+dl{margin:0 0 22px;width:100%;max-width:320px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+dl div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px}
+dl .wide{grid-column:1/-1;border-color:var(--gold)}
+dt{font-size:13px;color:var(--soft)}
+dd{margin:0;font-size:24px;font-weight:700}
+.wide dd{color:var(--gold);font-size:30px}
+#homeBtn{margin-top:18px}
+#card{position:absolute;inset:0;display:grid;place-items:center;background:#0b061899;padding:24px;z-index:2}
+#card>div{background:var(--panel);border:2px solid var(--line);border-radius:22px;padding:22px;width:100%;max-width:300px;text-align:center}
+#card h2{margin:0 0 16px;font-size:30px;color:var(--gold)}
+</style>
+
+<div id="wrap" data-s="menu">
+  <canvas id="c" role="img" aria-label="Endless runner track"></canvas>
+  <div id="hud">
+    <div id="stats"><div id="score">0 m</div><div id="coins">● 0</div></div>
+    <div style="display:flex;gap:8px"><button id="sound"></button><button id="pause" aria-label="Pause">II</button></div>
+  </div>
+  <section class="screen" id="home">
+    <h1>GULLY<span>DASH</span></h1>
+    <p id="homeBest"></p>
+    <button class="big" id="play">▶ PLAY</button>
+    <div id="how"><div><b>↔</b>Change lane</div><div><b>↑</b>Jump</div><div><b>↓</b>Duck</div><div><b>🛒</b>Go around</div></div>
+  </section>
+  <section class="screen" id="end" hidden>
+    <h2 id="endTitle"></h2>
+    <p id="why"></p>
+    <div id="final"></div><div id="finalLabel">your score</div>
+    <dl>
+      <div class="wide"><dt>🏆 High score</dt><dd id="eBest"></dd></div>
+      <div><dt>Distance</dt><dd id="eDist"></dd></div>
+      <div><dt>Coins (×10)</dt><dd id="eCoins"></dd></div>
+      <div><dt>Longest run</dt><dd id="eFar"></dd></div>
+      <div><dt>Runs played</dt><dd id="eRuns"></dd></div>
+    </dl>
+    <button class="big" id="again">↻ Play again</button>
+    <button id="homeBtn">Home</button>
+  </section>
+  <div id="card" hidden><div><h2>Paused</h2><button class="big" id="resume">Resume</button></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const JUMP=.64,SLIDE=.65,FAR=75,D=7;
+let G,state='menu',best=0,far=0,runs=0,W=0,H=0,last=0;
+const read=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}},write=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+best=read('gully-best');far=read('gully-far');runs=read('gully-runs');
+
+function reset(){
+  G={dist:0,coins:0,speed:11,lane:0,x:0,y:0,jt:-1,st:0,queued:false,things:[],next:28,dead:'',deadT:0};
+  spawn();hud();
+}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+/* rows of obstacles: at least one lane is never blocked by a cart, and rows are spaced by reaction time */
+function spawn(){
+  while(G.next<G.dist+FAR){
+    const z=G.next-G.dist,at=G.next,gap=Math.max(11,G.speed*.82)+Math.random()*4;
+    const lanes=[-1,0,1].sort(()=>Math.random()-.5);
+    const hard=Math.min(.85,G.dist/900),count=1+(Math.random()<.35+hard*.5)+(Math.random()<hard*.55);
+    let carts=0;
+    lanes.slice(0,count).forEach(l=>{
+      let type=pick(['pit','barrier','bar','cart']);
+      if(type==='cart'&&++carts>2)type='pit';
+      G.things.push({type,lane:l,at,z});
+    });
+    const free=pick([-1,0,1]);
+    for(let i=0;i<5;i++){const a=at+gap*.3+i*gap*.11;G.things.push({type:'coin',lane:free,at:a,z:a-G.dist,h:.5})}
+    G.next+=gap;
+  }
+}
+function act(a){
+  if(state!=='run')return;
+  if(a==='left'||a==='right'){const to=Math.max(-1,Math.min(1,G.lane+(a==='left'?-1:1)));if(to!==G.lane){G.lane=to;sfx('lane')}}
+  if(a==='up'){if(G.jt<0){G.jt=0;G.st=0;sfx('jump')}else G.queued=true}
+  if(a==='down'){G.queued=false;if(G.jt>=0){G.jt=-1;G.y=0}G.st=SLIDE;sfx('slide')}
+}
+function update(dt){
+  G.speed=Math.min(25,11+G.dist/75);
+  G.dist+=G.speed*dt;
+  G.x+=Math.max(-dt*11,Math.min(dt*11,G.lane-G.x));
+  if(G.jt>=0){G.jt+=dt;const p=G.jt/JUMP;G.y=Math.max(0,6*p*(1-p));
+    if(p>=1){G.jt=-1;G.y=0;if(G.queued){G.queued=false;G.jt=0;sfx('jump')}else sfx('land')}}
+  else if(G.st<=0&&Math.floor(G.dist/2.9)!==Math.floor((G.dist-G.speed*dt)/2.9))sfx('step');
+  if(G.st>0)G.st-=dt;
+  spawn();
+  const lane=Math.round(G.x);
+  for(const t of G.things){
+    const before=t.z;t.z=t.at-G.dist;
+    if(t.lane!==lane||t.got)continue;
+    const reach=t.type==='pit'?.8:.35;
+    if(t.z>reach||before<-reach)continue;
+    if(t.type==='coin'){if(Math.abs(t.h-.5-G.y)<1){t.got=true;G.coins++;sfx('coin')}continue}
+    const hit=t.type==='pit'?G.y<.15:t.type==='barrier'?G.y<.55:t.type==='bar'?!(G.st>0):true;
+    if(hit){die(t.type);break}
+  }
+  G.things=G.things.filter(t=>t.z>-5&&!t.got);
+  hud();
+}
+function die(type){
+  G.dead=type;G.deadT=0;state='dying';sfx(type);
+}
+/* which screen is showing: menu, run, paused or over */
+function setState(s){
+  state=s;$('wrap').dataset.s=s;
+  $('home').hidden=s!=='menu';$('card').hidden=s!=='paused';$('end').hidden=s!=='over';
+}
+function goHome(){
+  try{clipSrc&&clipSrc.stop()}catch(e){}
+  reset();G.things=[];setState('menu');
+  $('homeBest').innerHTML=best?'🏆 High score <b>'+best+'</b>':'Run far, grab coins';
+}
+function gameOver(){
+  setState('over');
+  const m=Math.floor(G.dist),score=m+G.coins*10,record=score>best;
+  if(record){best=score;write('gully-best',best)}
+  far=Math.max(far,m);runs++;write('gully-far',far);write('gully-runs',runs);
+  if(G.dead!=='pit'&&G.dead!=='bar')sfx(record?'record':'over');
+  $('end').classList.toggle('record',record);
+  $('endTitle').textContent=record?'NEW HIGH SCORE!':'OUT!';$('why').textContent={pit:'You fell into a pit.',barrier:'You hit a barrier.',bar:'You hit an overhead bar.',cart:'You ran into a cart.'}[G.dead];
+  $('final').textContent=score;$('eBest').textContent=best;$('eDist').textContent=m+' m';$('eCoins').textContent=G.coins;
+  $('eFar').textContent=far+' m';$('eRuns').textContent=runs;
+}
+function hud(){$('score').textContent=Math.floor(G.dist)+' m';$('coins').textContent='● '+G.coins}
+
+/* effects are made in code; the pit and DUCK clips are the player's own recordings, stored inside the page */
+const PIT_CLIP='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
